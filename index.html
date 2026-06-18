@@ -1,0 +1,720 @@
+<!--
+  ============================================================================
+  OptimizAÍda  ·  Optimización guiada con IA   —   versión 2
+  Proyecto MA1102 - Cálculo Diferencial e Integral (TEC)
+  ----------------------------------------------------------------------------
+  ESTRUCTURA (para que el grupo lo pueda explicar en la defensa):
+    1) <head>  -> tipografías y estilos (la identidad visual de "cuaderno").
+    2) <body>  -> 3 secciones: Aprende / Práctica guiada / Modo reto.
+    3) <script>:
+        - PROBLEMS : banco de 5 problemas guiados (enunciado, 6 pasos con la
+          respuesta correcta de cada uno, función objetivo y datos del extremo).
+        - RETO     : el problema del modo sin ayuda.
+        - callClaude(): ÚNICA función que habla con la IA. La IA solo da pistas,
+          revisa razonamiento, compara métodos o genera ejercicios; NUNCA resuelve.
+        - dibujarGrafica(): grafica la función objetivo en un canvas, con un
+          deslizador para explorar (validación gráfica + numérica).
+  ============================================================================
+-->
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+
+<style>
+  :root{
+    --paper:#F7F2E7; --paper-2:#FCF9F1; --ink:#1E2A24; --ink-soft:#4C574F;
+    --primary:#0F766E; --primary-dark:#0B5650; --amber:#CC7A22; --amber-soft:#F3DDB4;
+    --line:rgba(30,42,36,.16); --ok:#2C7A4B; --ok-soft:#E2F1E7; --err:#B23A28; --err-soft:#F8E5E1;
+    --shadow:0 1px 2px rgba(30,42,36,.06),0 8px 24px rgba(30,42,36,.07);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Spectral",Georgia,serif;color:var(--ink);background-color:var(--paper);
+    background-image:linear-gradient(rgba(30,42,36,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(30,42,36,.045) 1px,transparent 1px);
+    background-size:26px 26px;line-height:1.6;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px;}
+
+  header.top{padding:40px 0 18px;}
+  .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;}
+  .logo-mark{font-family:"Fraunces",serif;font-weight:700;font-size:15px;color:var(--paper);background:var(--primary);padding:6px 10px;border-radius:8px;letter-spacing:.5px;}
+  h1.title{font-family:"Fraunces",serif;font-weight:600;font-size:clamp(30px,5vw,46px);margin:0;line-height:1.04;letter-spacing:-.5px;}
+  .title em{font-style:italic;color:var(--primary);}
+  .subtitle{color:var(--ink-soft);font-size:17px;margin:10px 0 0;max-width:60ch;}
+  .course-tag{font-size:13px;color:var(--ink-soft);margin-top:12px;border-left:3px solid var(--amber);padding-left:10px;}
+
+  nav.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:26px 0 0;flex-wrap:wrap;}
+  .tab{appearance:none;border:0;background:none;cursor:pointer;font-family:"Fraunces",serif;font-weight:600;font-size:16px;color:var(--ink-soft);padding:12px 16px;border-bottom:3px solid transparent;margin-bottom:-1px;border-radius:6px 6px 0 0;transition:.15s;}
+  .tab:hover{color:var(--ink);background:rgba(15,118,110,.06);}
+  .tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+
+  main{padding:30px 0 80px;}
+  section.view{display:none;animation:fade .25s ease;}
+  section.view.active{display:block;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  h2.sec{font-family:"Fraunces",serif;font-weight:600;font-size:27px;margin:0 0 4px;}
+  .sec-rule{height:6px;width:64px;background:var(--amber-soft);border-radius:3px;margin:6px 0 22px;}
+  h3{font-family:"Fraunces",serif;font-weight:600;font-size:20px;margin:26px 0 8px;}
+
+  .card{background:var(--paper-2);border:1px solid var(--line);border-radius:12px;padding:22px 24px;box-shadow:var(--shadow);margin:16px 0;}
+  .mq{font-style:italic;}
+  .eq{font-family:"Spectral",Georgia,serif;font-size:18px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--primary);border-radius:8px;padding:10px 14px;margin:10px 0;display:block;}
+  .objetivo{background:#eef4f3;border:1px solid #c8ded9;border-radius:10px;padding:12px 16px;margin:8px 0 18px;font-size:15px;}
+  .objetivo b{color:var(--primary-dark);}
+
+  ol.metodo{list-style:none;counter-reset:m;padding:0;margin:8px 0;}
+  ol.metodo li{counter-increment:m;position:relative;padding:10px 0 10px 46px;border-bottom:1px dashed var(--line);}
+  ol.metodo li:last-child{border-bottom:0;}
+  ol.metodo li::before{content:counter(m);position:absolute;left:0;top:9px;width:30px;height:30px;border-radius:50%;background:var(--primary);color:#fff;font-family:"Fraunces",serif;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;}
+  ol.metodo b{color:var(--primary-dark);}
+  .ej{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:16px;margin:4px 0;}
+  .ej .n{font-family:"Fraunces",serif;font-weight:700;color:var(--primary);}
+
+  .pill{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--amber-soft);color:#7a4a13;}
+  .pill.basico{background:#dbeede;color:#1f5e3a;}
+  .pill.inter{background:#fde7c6;color:#8a5212;}
+  .pill.avanz{background:#f4dad3;color:#8c3424;}
+
+  .selector{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px;}
+  .prob-btn{cursor:pointer;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:12px 14px;text-align:left;font-family:inherit;font-size:15px;color:var(--ink);transition:.15s;flex:1 1 200px;}
+  .prob-btn:hover{border-color:var(--primary);}
+  .prob-btn.active{border-color:var(--primary);box-shadow:0 0 0 3px rgba(15,118,110,.15);}
+  .prob-btn .pt{display:block;font-family:"Fraunces",serif;font-weight:600;font-size:15px;margin-top:6px;line-height:1.25;}
+
+  .practice{display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start;margin-top:18px;}
+  @media(max-width:860px){.practice{grid-template-columns:1fr;}}
+  .panel{position:sticky;top:14px;}
+  .enunciado{font-size:17px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;}
+  .enunciado .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--amber);font-weight:600;display:block;margin-bottom:4px;}
+
+  .step{background:var(--paper-2);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0;box-shadow:var(--shadow);}
+  .step.hidden{display:none;}
+  .step .sh{font-family:"Fraunces",serif;font-weight:600;font-size:18px;margin:0 0 4px;}
+  .step .sp{color:var(--ink-soft);margin:0 0 12px;}
+  textarea.resp{width:100%;min-height:64px;resize:vertical;font-family:inherit;font-size:15px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff;color:var(--ink);}
+  textarea.resp:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(15,118,110,.12);}
+
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  button.act{cursor:pointer;font-family:"Fraunces",serif;font-weight:600;font-size:14px;border-radius:8px;padding:9px 14px;border:1.5px solid var(--primary);background:#fff;color:var(--primary);transition:.15s;}
+  button.act:hover{background:rgba(15,118,110,.08);}
+  button.act.primary{background:var(--primary);color:#fff;}
+  button.act.primary:hover{background:var(--primary-dark);}
+  button.act.ghost{border-color:var(--line);color:var(--ink-soft);}
+  button.act.alt{border-color:var(--amber);color:#8a5212;}
+  button.act.alt:hover{background:#fdf1de;}
+  button.act:disabled{opacity:.5;cursor:wait;}
+
+  .fb{margin-top:12px;border-radius:8px;padding:12px 14px;font-size:15px;display:none;}
+  .fb.show{display:block;animation:fade .2s ease;}
+  .fb.pista{background:#fff7e9;border:1px solid var(--amber-soft);}
+  .fb.ok{background:var(--ok-soft);border:1px solid #b8ddc4;}
+  .fb.err{background:var(--err-soft);border:1px solid #eec3ba;}
+  .fb.info{background:#eef4f3;border:1px solid #c8ded9;}
+  .fb .who{font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;display:block;margin-bottom:5px;color:var(--ink-soft);}
+
+  .next-wrap{margin:18px 0 0;}
+  button.next{cursor:pointer;width:100%;font-family:"Fraunces",serif;font-weight:600;font-size:16px;border:0;border-radius:10px;padding:14px;background:var(--primary);color:#fff;transition:.15s;}
+  button.next:hover{background:var(--primary-dark);}
+  button.next.done{background:var(--amber);}
+
+  .vbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow);margin-bottom:16px;}
+  .vbox h4{font-family:"Fraunces",serif;font-weight:600;font-size:15px;margin:0 0 8px;}
+  .vbox .lock{font-size:13px;color:var(--ink-soft);font-style:italic;}
+  svg.diagram{display:block;width:100%;height:auto;max-height:210px;}
+  canvas.graph{width:100%;height:auto;display:block;border-radius:8px;}
+  input[type=range].gs{width:100%;accent-color:var(--primary);margin-top:10px;}
+  .readout{font-size:14px;margin-top:8px;background:#f0ebdd;border:1px solid var(--line);border-radius:8px;padding:8px 10px;}
+  .readout b{color:var(--primary-dark);font-size:16px;}
+  .numtable{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px;}
+  .numtable th,.numtable td{border:1px solid var(--line);padding:6px 8px;text-align:center;}
+  .numtable th{background:#f0ebdd;font-weight:600;}
+  .numtable td.peak{background:var(--ok-soft);font-weight:700;}
+  .hidden{display:none;}
+  .ai-note{font-size:13px;color:var(--ink-soft);background:#eef4f3;border:1px solid #c8ded9;border-radius:8px;padding:10px 12px;margin-top:8px;}
+  .footer{border-top:1px solid var(--line);margin-top:50px;padding:22px 0 60px;color:var(--ink-soft);font-size:13px;}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="logo-mark">∂/∂x</span>
+      <h1 class="title">Optimiz<em>AÍda</em></h1>
+    </div>
+    <p class="subtitle">Aprendé a resolver problemas de optimización paso a paso. La IA te da pistas y revisa tu razonamiento — pero las cuentas las hacés vos.</p>
+    <p class="course-tag">MA1102 · Cálculo Diferencial e Integral · Aplicaciones de la derivada</p>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="aprende">Aprende</button>
+      <button class="tab" data-view="practica">Práctica guiada</button>
+      <button class="tab" data-view="reto">Modo reto</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============== SECCIÓN 1: APRENDE ============== -->
+    <section class="view active" id="view-aprende">
+      <h2 class="sec">¿Qué es optimizar?</h2>
+      <div class="sec-rule"></div>
+      <div class="objetivo"><b>Objetivo de aprendizaje:</b> plantear y resolver problemas de optimización en una variable —identificando la ecuación objetivo y la secundaria— y validar el resultado de forma algebraica, gráfica y numérica.</div>
+
+      <div class="card">
+        <p>Un <b>problema de optimización</b> pide encontrar el valor <b>máximo</b> o <b>mínimo</b> de una cantidad (un área, un volumen, un costo, una distancia, un tiempo…) sujeta a una <b>condición</b> del problema.</p>
+        <p>La derivada es la herramienta: en un máximo o un mínimo de una función derivable, la recta tangente es horizontal, es decir <span class="mq">f&#8242;(x)&#160;=&#160;0</span>. Esos son los <b>puntos críticos</b>, los candidatos a extremo.</p>
+        <div class="ai-note">💡 Lo difícil no es derivar (eso ya lo sabés): es <b>traducir el enunciado a ecuaciones</b> y <b>verificar</b> que el resultado tiene sentido. Por eso la IA acompaña, pero no resuelve.</div>
+      </div>
+
+      <h3>El método en 6 pasos</h3>
+      <div class="card">
+        <ol class="metodo">
+          <li>Identificá la <b>cantidad a optimizar</b> y nombrá las variables.</li>
+          <li>Escribí la <b>ecuación objetivo</b>: la cantidad que se maximiza o minimiza.</li>
+          <li>Escribí la <b>ecuación secundaria</b>: la restricción o condición del problema.</li>
+          <li>Usá la ecuación secundaria para dejar el objetivo en <b>una sola variable</b> y determiná el <b>dominio</b>.</li>
+          <li><b>Derivá</b>, igualá a cero y hallá los <b>puntos críticos</b>.</li>
+          <li><b>Clasificá</b> (máximo o mínimo) y <b>respondé la pregunta</b> original.</li>
+        </ol>
+      </div>
+
+      <h3>Ejemplo resuelto (con notación correcta)</h3>
+      <div class="card">
+        <p style="margin-top:0;"><i>Un rectángulo de perímetro 100 m. ¿Qué dimensiones dan el área máxima?</i></p>
+        <div class="ej"><span class="n">1–2.</span><span>Variables <span class="mq">x</span> = base, <span class="mq">y</span> = altura. Objetivo: <span class="mq">A = x·y</span> (maximizar).</span></div>
+        <div class="ej"><span class="n">3.</span><span>Secundaria: <span class="mq">2x + 2y = 100</span>, es decir <span class="mq">x + y = 50</span>.</span></div>
+        <div class="ej"><span class="n">4.</span><span>Despejo <span class="mq">y = 50 − x</span> y sustituyo: <span class="mq">A(x) = 50x − x²</span>, con <span class="mq">0 &lt; x &lt; 50</span>.</span></div>
+        <div class="ej"><span class="n">5.</span><span><span class="mq">A&#8242;(x) = 50 − 2x = 0</span> &#8594; <span class="mq">x = 25</span>.</span></div>
+        <div class="ej"><span class="n">6.</span><span><span class="mq">A&#8242;&#8242;(x) = −2 &lt; 0</span> &#8594; máximo. Respuesta: <span class="mq">x = y = 25 m</span>, área máxima <span class="mq">= 625 m²</span>.</span></div>
+      </div>
+
+      <h3>¿Máximo o mínimo? Criterios</h3>
+      <div class="card">
+        <p><b>Criterio de la segunda derivada.</b> Si <span class="mq">c</span> es punto crítico de <span class="mq">f</span>:</p>
+        <span class="eq">si&#160; <span class="mq">f&#8242;&#8242;(c) &lt; 0</span> &#160;&#8594;&#160; en <span class="mq">c</span> hay un <b>máximo</b>.</span>
+        <span class="eq">si&#160; <span class="mq">f&#8242;&#8242;(c) &gt; 0</span> &#160;&#8594;&#160; en <span class="mq">c</span> hay un <b>mínimo</b>.</span>
+        <p style="margin-top:14px;">También sirve el <b>criterio de la primera derivada</b> (ver cómo cambia el signo de <span class="mq">f&#8242;</span> antes y después de <span class="mq">c</span>) y, en intervalos cerrados, comparar con los extremos del dominio.</p>
+        <p><b>Dos recordatorios que se olvidan siempre:</b> (1) el <b>dominio</b> suele estar acotado por la física del problema (longitudes positivas); (2) al final hay que <b>responder lo que se pregunta</b>, no solo el valor de la variable.</p>
+      </div>
+    </section>
+
+    <!-- ============== SECCIÓN 2: PRÁCTICA GUIADA ============== -->
+    <section class="view" id="view-practica">
+      <h2 class="sec">Práctica guiada</h2>
+      <div class="sec-rule"></div>
+      <p>Elegí un problema y avanzá paso a paso. Escribí tu respuesta y, si te trabás, pedí una <b>pista</b> o que la IA <b>revise</b> lo que hiciste. En el paso 3 se activa el deslizador para que <b>encuentres el extremo explorando</b>.</p>
+      <div class="selector" id="selector"></div>
+
+      <div class="practice">
+        <div id="pasos-col"></div>
+        <aside class="panel">
+          <div class="vbox">
+            <h4>📐 Esquema del problema</h4>
+            <div id="diagram-box"></div>
+          </div>
+          <div class="vbox" id="graph-box">
+            <h4>📈 Explorá y validá</h4>
+            <div id="graph-lock" class="lock">Se activa en el paso 3, al escribir la función objetivo en una variable.</div>
+            <canvas id="graph" class="graph hidden" width="640" height="430"></canvas>
+            <input type="range" id="gslider" class="gs hidden" />
+            <div id="greadout" class="readout hidden"></div>
+            <div id="graph-cap" class="lock hidden" style="margin-top:8px;"></div>
+          </div>
+          <div class="vbox" id="num-box">
+            <h4>🔢 Validación numérica</h4>
+            <div id="num-lock" class="lock">Se activa al final, para confirmar que el punto crítico es el extremo.</div>
+            <div id="num-content" class="hidden"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============== SECCIÓN 3: MODO RETO ============== -->
+    <section class="view" id="view-reto">
+      <h2 class="sec">Modo reto <span class="pill avanz" style="vertical-align:middle;">sin pistas</span></h2>
+      <div class="sec-rule"></div>
+      <div class="card">
+        <p>Aquí <b>no hay pistas ni revisión de la IA</b>. Resolvé el problema completo en papel con los 6 pasos y, al final, ingresá tu respuesta. La app solo te dice si es correcta.</p>
+        <span style="font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--amber);font-weight:600;">Problema</span>
+        <p id="reto-enunciado" style="font-size:17px;"></p>
+        <label style="display:block;font-size:14px;color:var(--ink-soft);margin-top:10px;">Tu respuesta — valor del lado de la base <span class="mq">x</span> (en dm):</label>
+        <div class="btnrow" style="align-items:center;">
+          <input id="reto-input" type="number" step="any" placeholder="x = ?" style="font-family:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;width:140px;background:#fff;color:var(--ink);" />
+          <button class="act primary" id="reto-check">Comprobar respuesta final</button>
+          <button class="act ghost" id="reto-sol" style="display:none;">Ver solución completa</button>
+        </div>
+        <div class="fb" id="reto-fb"></div>
+        <div class="fb info" id="reto-solbox" style="display:none;"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer">
+    <b>OptimizAÍda</b> — prototipo educativo para MA1102 (TEC). Las pistas, revisiones y comparaciones son generadas por IA (Gemini, Google) en tiempo real; el contenido matemático fue verificado por el grupo. La IA nunca entrega la respuesta final: solo orienta el razonamiento.
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   1) BANCO DE PROBLEMAS GUIADOS  (5 problemas: 2 básico, 2 intermedio, 1 avanzado)
+   ========================================================================= */
+const SVG_RECT = `
+<svg class="diagram" viewBox="0 0 240 165" aria-label="Rectángulo de base x y altura y">
+  <rect x="50" y="38" width="150" height="86" fill="#e8f1ef" stroke="#0F766E" stroke-width="2"/>
+  <text x="125" y="158" text-anchor="middle" font-style="italic" font-family="Spectral" font-size="16">x</text>
+  <text x="28" y="86" text-anchor="middle" font-style="italic" font-family="Spectral" font-size="16">y</text>
+  <text x="125" y="86" text-anchor="middle" font-family="Fraunces" font-size="13" fill="#0F766E">A = x·y</text>
+</svg>`;
+const SVG_SUMA = `
+<svg class="diagram" viewBox="0 0 240 150" aria-label="Dos números que suman 20">
+  <rect x="30" y="55" width="110" height="34" fill="#e8f1ef" stroke="#0F766E" stroke-width="2"/>
+  <rect x="140" y="55" width="70" height="34" fill="#fdeecf" stroke="#CC7A22" stroke-width="2"/>
+  <text x="85" y="106" text-anchor="middle" font-style="italic" font-family="Spectral" font-size="16">x</text>
+  <text x="175" y="106" text-anchor="middle" font-style="italic" font-family="Spectral" font-size="16">y</text>
+  <text x="120" y="40" text-anchor="middle" font-family="Fraunces" font-size="13" fill="#0F766E">x + y = 20</text>
+  <text x="120" y="128" text-anchor="middle" font-family="Spectral" font-size="13">Producto P = x·y</text>
+</svg>`;
+const SVG_CAJA = `
+<svg class="diagram" viewBox="0 0 240 180" aria-label="Caja sin tapa de base cuadrada">
+  <polygon points="70,70 160,70 195,48 105,48" fill="#dcebe8" stroke="#0F766E" stroke-width="2"/>
+  <polygon points="70,70 105,48 105,128 70,150" fill="#cfe3df" stroke="#0F766E" stroke-width="2"/>
+  <polygon points="70,70 160,70 160,150 70,150" fill="#e8f1ef" stroke="#0F766E" stroke-width="2"/>
+  <line x1="160" y1="70" x2="195" y2="48" stroke="#0F766E" stroke-width="2"/>
+  <line x1="160" y1="150" x2="195" y2="128" stroke="#0F766E" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <line x1="195" y1="48" x2="195" y2="128" stroke="#0F766E" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="115" y="170" text-anchor="middle" font-style="italic" font-family="Spectral" font-size="16">x</text>
+  <text x="55" y="115" text-anchor="middle" font-style="italic" font-family="Spectral" font-size="16">y</text>
+  <text x="150" y="38" text-anchor="middle" font-family="Fraunces" font-size="12" fill="#0F766E">sin tapa</text>
+</svg>`;
+const SVG_CIRC = `
+<svg class="diagram" viewBox="0 0 230 200" aria-label="Rectángulo inscrito en una circunferencia">
+  <line x1="20" y1="100" x2="210" y2="100" stroke="#1E2A24" stroke-width=".8" opacity=".5"/>
+  <line x1="115" y1="20" x2="115" y2="180" stroke="#1E2A24" stroke-width=".8" opacity=".5"/>
+  <circle cx="115" cy="100" r="78" fill="none" stroke="#0F766E" stroke-width="2"/>
+  <rect x="60" y="45" width="110" height="110" fill="#e8f1ef" stroke="#CC7A22" stroke-width="2"/>
+  <circle cx="170" cy="45" r="4" fill="#CC7A22"/>
+  <text x="186" y="42" font-style="italic" font-family="Spectral" font-size="14">(x, y)</text>
+  <text x="115" y="172" text-anchor="middle" font-style="italic" font-family="Spectral" font-size="14">2x</text>
+  <text x="178" y="104" font-style="italic" font-family="Spectral" font-size="14">2y</text>
+  <text x="115" y="14" text-anchor="middle" font-family="Fraunces" font-size="12" fill="#0F766E">x² + y² = 9</text>
+</svg>`;
+const SVG_LATA = `
+<svg class="diagram" viewBox="0 0 210 200" aria-label="Lata cilíndrica">
+  <path d="M55 55 L55 150 A45 14 0 0 0 145 150 L145 55" fill="#e8f1ef" stroke="#0F766E" stroke-width="2"/>
+  <ellipse cx="100" cy="55" rx="45" ry="14" fill="#dcebe8" stroke="#0F766E" stroke-width="2"/>
+  <line x1="100" y1="55" x2="145" y2="55" stroke="#CC7A22" stroke-width="1.6"/>
+  <text x="120" y="50" font-style="italic" font-family="Spectral" font-size="14" fill="#8a5212">r</text>
+  <line x1="158" y1="55" x2="158" y2="150" stroke="#1E2A24" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="164" y="106" font-style="italic" font-family="Spectral" font-size="14">h</text>
+  <text x="100" y="190" text-anchor="middle" font-family="Fraunces" font-size="12" fill="#0F766E">V = 225 cm³</text>
+</svg>`;
+
+const PROBLEMS = {
+  rect:{
+    nivel:"Básico", nivelClass:"basico", titulo:"Rectángulo de área máxima",
+    enunciado:"Un rectángulo tiene un perímetro de 100 m. ¿Qué dimensiones debe tener para que su área sea la mayor posible?",
+    diagrama:SVG_RECT,
+    pasos:[
+      {clave:"obj",titulo:"Variables y ecuación objetivo",prompt:"¿Qué cantidad querés maximizar y con qué variables? Escribí la ecuación objetivo.",correcta:"Se maximiza el área. Con x = base y y = altura, la ecuación objetivo es A = x·y."},
+      {clave:"sec",titulo:"Ecuación secundaria (restricción)",prompt:"Usá el dato del perímetro para escribir la ecuación secundaria.",correcta:"El perímetro es 100, entonces 2x + 2y = 100, que equivale a x + y = 50."},
+      {clave:"una",titulo:"Objetivo en una variable + dominio",unlockGraf:true,prompt:"Despejá una variable, sustituí y dejá A en función de x. Indicá el dominio.",correcta:"De x + y = 50 se despeja y = 50 − x. Sustituyendo: A(x) = x(50 − x) = 50x − x². Dominio: 0 < x < 50."},
+      {clave:"der",titulo:"Derivar e igualar a cero",prompt:"Calculá A′(x), igualá a cero y hallá el punto crítico.",correcta:"A′(x) = 50 − 2x. Igualando a cero: 50 − 2x = 0, por lo tanto x = 25."},
+      {clave:"clas",titulo:"Clasificar el extremo",prompt:"¿El punto crítico es máximo o mínimo? Justificá con un criterio.",correcta:"A′′(x) = −2 < 0, así que por el criterio de la segunda derivada en x = 25 hay un máximo."},
+      {clave:"resp",titulo:"Responder y validar",unlockNum:true,prompt:"Escribí la respuesta final: dimensiones y área máxima.",correcta:"x = 25 m, y = 50 − 25 = 25 m (un cuadrado). El área máxima es 25·25 = 625 m²."}
+    ],
+    f:x=>50*x-x*x, fStr:"A(x) = 50x − x²", xMin:0,xMax:50,critX:25,tipo:"máximo",yLabel:"A",unidad:"m²"
+  },
+  suma:{
+    nivel:"Básico", nivelClass:"basico", titulo:"Dos números de producto máximo",
+    enunciado:"La suma de dos números positivos es 20. ¿Cuáles son esos números si se quiere que su producto sea el mayor posible?",
+    diagrama:SVG_SUMA,
+    pasos:[
+      {clave:"obj",titulo:"Variables y ecuación objetivo",prompt:"¿Qué querés maximizar? Nombrá los números y escribí la ecuación objetivo.",correcta:"Se maximiza el producto. Con x y y los dos números, la ecuación objetivo es P = x·y."},
+      {clave:"sec",titulo:"Ecuación secundaria (restricción)",prompt:"Escribí la condición de la suma.",correcta:"La suma es 20: x + y = 20."},
+      {clave:"una",titulo:"Objetivo en una variable + dominio",unlockGraf:true,prompt:"Despejá y, sustituí y dejá P en función de x. Indicá el dominio.",correcta:"De x + y = 20 se despeja y = 20 − x. Sustituyendo: P(x) = x(20 − x) = 20x − x². Dominio: 0 < x < 20."},
+      {clave:"der",titulo:"Derivar e igualar a cero",prompt:"Calculá P′(x), igualá a cero y hallá el punto crítico.",correcta:"P′(x) = 20 − 2x. Igualando a cero: x = 10."},
+      {clave:"clas",titulo:"Clasificar el extremo",prompt:"¿Máximo o mínimo? Justificá.",correcta:"P′′(x) = −2 < 0, así que en x = 10 hay un máximo."},
+      {clave:"resp",titulo:"Responder y validar",unlockNum:true,prompt:"Escribí la respuesta final: los dos números y el producto.",correcta:"x = 10 y y = 20 − 10 = 10. El producto máximo es 10·10 = 100."}
+    ],
+    f:x=>20*x-x*x, fStr:"P(x) = 20x − x²", xMin:0,xMax:20,critX:10,tipo:"máximo",yLabel:"P",unidad:""
+  },
+  caja:{
+    nivel:"Intermedio", nivelClass:"inter", titulo:"Caja sin tapa de volumen máximo",
+    enunciado:"Se desea fabricar una caja sin tapa, de base cuadrada. El material de los lados cuesta $3 por dm² y el del fondo $4 por dm². Si se dispone de $48, ¿cuáles son las dimensiones de la caja de volumen máximo?",
+    diagrama:SVG_CAJA,
+    pasos:[
+      {clave:"obj",titulo:"Variables y ecuación objetivo",prompt:"¿Qué se quiere maximizar? Nombrá las variables y escribí la ecuación objetivo.",correcta:"Se maximiza el volumen. Con x = lado de la base y y = altura, la ecuación objetivo es V = x²·y."},
+      {clave:"sec",titulo:"Ecuación secundaria (costo)",prompt:"El total es $48. El fondo (área x²) cuesta $4/dm² y los 4 lados (área 4xy) cuestan $3/dm². Escribí la ecuación secundaria.",correcta:"Costo = 4·x² + 3·(4xy) = 4x² + 12xy, y como el total es 48: 4x² + 12xy = 48."},
+      {clave:"una",titulo:"Objetivo en una variable + dominio",unlockGraf:true,prompt:"Despejá y de la ecuación secundaria y sustituí en V. Indicá el dominio.",correcta:"De 4x² + 12xy = 48 se obtiene y = (12 − x²)/(3x). Sustituyendo: V(x) = x²·(12 − x²)/(3x) = 4x − x³/3. Dominio: 0 < x < 2√3."},
+      {clave:"der",titulo:"Derivar e igualar a cero",prompt:"Calculá V′(x), igualá a cero y hallá el punto crítico positivo.",correcta:"V′(x) = 4 − x². Igualando a cero: x² = 4, por lo tanto x = 2 (se descarta x = −2 por el dominio)."},
+      {clave:"clas",titulo:"Clasificar el extremo",prompt:"¿Máximo o mínimo? Justificá.",correcta:"V′′(x) = −2x, y en x = 2 da −4 < 0, así que es un máximo."},
+      {clave:"resp",titulo:"Responder y validar",unlockNum:true,prompt:"Escribí la respuesta final: dimensiones y volumen máximo.",correcta:"x = 2 dm, y = (12 − 4)/(3·2) = 8/6 = 4/3 dm. El volumen máximo es 4(2) − 2³/3 = 16/3 ≈ 5.33 dm³."}
+    ],
+    f:x=>4*x-(x*x*x)/3, fStr:"V(x) = 4x − x³⁄3", xMin:0,xMax:Math.sqrt(12),critX:2,tipo:"máximo",yLabel:"V",unidad:"dm³"
+  },
+  circ:{
+    nivel:"Intermedio", nivelClass:"inter", titulo:"Rectángulo inscrito en una circunferencia",
+    enunciado:"Un rectángulo está inscrito en la circunferencia x² + y² = 9 (radio 3), con lados paralelos a los ejes. ¿Cuál es el área máxima posible del rectángulo?",
+    diagrama:SVG_CIRC,
+    pasos:[
+      {clave:"obj",titulo:"Variables y ecuación objetivo",prompt:"Si la esquina del rectángulo en el primer cuadrante es (x, y), ¿cuánto miden los lados? Escribí la ecuación objetivo del área.",correcta:"Los lados son 2x y 2y, así que la ecuación objetivo es A = (2x)(2y) = 4xy."},
+      {clave:"sec",titulo:"Ecuación secundaria (restricción)",prompt:"El punto (x, y) está sobre la circunferencia. Escribí esa condición y despejá y.",correcta:"x² + y² = 9, de donde y = √(9 − x²)."},
+      {clave:"una",titulo:"Objetivo en una variable + dominio",unlockGraf:true,prompt:"Sustituí y dejá A en función de x. Indicá el dominio.",correcta:"A(x) = 4x·√(9 − x²). Dominio: 0 < x < 3."},
+      {clave:"der",titulo:"Derivar e igualar a cero",prompt:"Calculá A′(x) (regla del producto y cadena), igualá a cero y hallá el punto crítico.",correcta:"A′(x) = (36 − 8x²)/√(9 − x²). Igualando a cero: 36 − 8x² = 0, así que x² = 4.5 y x = √4.5 = 3/√2 ≈ 2.121."},
+      {clave:"clas",titulo:"Clasificar el extremo",prompt:"¿Máximo o mínimo? Justificá (acá conviene el criterio de la primera derivada).",correcta:"El denominador √(9 − x²) es positivo; el numerador 36 − 8x² pasa de positivo a negativo en x = √4.5. Por el criterio de la primera derivada, ahí hay un máximo."},
+      {clave:"resp",titulo:"Responder y validar",unlockNum:true,prompt:"Escribí la respuesta final: el área máxima.",correcta:"x = 3/√2 ≈ 2.121; los lados miden 2x = 3√2 ≈ 4.243 cada uno (es un cuadrado) y el área máxima es 4·(4.5) = 18."}
+    ],
+    f:x=>4*x*Math.sqrt(Math.max(0,9-x*x)), fStr:"A(x) = 4x√(9 − x²)", xMin:0,xMax:3,critX:Math.sqrt(4.5),tipo:"máximo",yLabel:"A",unidad:"u²"
+  },
+  lata:{
+    nivel:"Avanzado", nivelClass:"avanz", titulo:"Lata cilíndrica de costo mínimo",
+    enunciado:"Una lata cilíndrica con tapa debe contener 225 cm³. El material del fondo y la tapa cuesta 15 céntimos por cm², y el de la pared lateral 10 céntimos por cm². ¿Qué radio minimiza el costo del material?",
+    diagrama:SVG_LATA,
+    pasos:[
+      {clave:"obj",titulo:"Variables y ecuación objetivo",prompt:"Con r = radio y h = altura, escribí el costo total (fondo + tapa + pared). Esa es la ecuación objetivo.",correcta:"Fondo y tapa: 2 círculos de área 2πr² a 15 céntimos; pared: área 2πrh a 10 céntimos. Ecuación objetivo: C = 15·(2πr²) + 10·(2πrh) = 30πr² + 20πrh."},
+      {clave:"sec",titulo:"Ecuación secundaria (volumen)",prompt:"Usá el volumen para escribir la ecuación secundaria y despejá h.",correcta:"El volumen es 225 cm³: πr²h = 225, de donde h = 225/(πr²)."},
+      {clave:"una",titulo:"Objetivo en una variable + dominio",unlockGraf:true,prompt:"Sustituí h en C y dejalo en función de r. Indicá el dominio.",correcta:"C(r) = 30πr² + 20πr·(225/(πr²)) = 30πr² + 4500/r. Dominio: r > 0."},
+      {clave:"der",titulo:"Derivar e igualar a cero",prompt:"Calculá C′(r), igualá a cero y hallá el punto crítico.",correcta:"C′(r) = 60πr − 4500/r². Igualando a cero: 60πr³ = 4500, así que r³ = 75/π y r = ∛(75/π) ≈ 2.88 cm."},
+      {clave:"clas",titulo:"Clasificar el extremo",prompt:"¿Máximo o mínimo? Justificá.",correcta:"C′′(r) = 60π + 9000/r³ > 0 para todo r > 0, así que es un mínimo."},
+      {clave:"resp",titulo:"Responder y validar",unlockNum:true,prompt:"Escribí la respuesta final: el radio (y la altura) que minimizan el costo.",correcta:"r = ∛(75/π) ≈ 2.88 cm, h = 225/(πr²) ≈ 8.64 cm, y el costo mínimo es C ≈ 2344 céntimos."}
+    ],
+    f:r=>30*Math.PI*r*r+4500/r, fStr:"C(r) = 30πr² + 4500⁄r", xMin:1,xMax:8,critX:Math.cbrt(75/Math.PI),tipo:"mínimo",yLabel:"C",unidad:"céntimos"
+  }
+};
+
+/* =========================================================================
+   2) PROBLEMA DEL MODO RETO (sin ayuda de IA)
+   ========================================================================= */
+const RETO = {
+  enunciado:"Una caja de base cuadrada y sin tapa debe tener un volumen de 32 dm³. Encontrá las dimensiones que minimizan la cantidad de material usado.",
+  correctaX:4, tol:0.06,
+  solucion:"Sea x = lado de la base y h = altura. <br><b>Objetivo:</b> minimizar el material A = x² + 4xh. " +
+    "<b>Secundaria:</b> V = x²h = 32, de donde h = 32⁄x². " +
+    "Sustituyendo: A(x) = x² + 4x·(32⁄x²) = x² + 128⁄x. " +
+    "A′(x) = 2x − 128⁄x² = 0 ⇒ 2x³ = 128 ⇒ x³ = 64 ⇒ <b>x = 4</b>. " +
+    "A′′(x) = 2 + 256⁄x³ > 0 ⇒ mínimo. " +
+    "Entonces x = 4 dm, h = 32⁄16 = 2 dm, y el material mínimo es 4² + 128⁄4 = 16 + 32 = <b>48 dm²</b>."
+};
+
+/* =========================================================================
+   3) ESTADO Y PESTAÑAS
+   ========================================================================= */
+const estado = { problema:"rect", pasoVisible:0, pistas:{}, markerX:null, showCrit:false };
+
+document.getElementById('tabs').addEventListener('click', e=>{
+  const t = e.target.closest('.tab'); if(!t) return;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b===t));
+  const v = t.dataset.view;
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active', s.id==='view-'+v));
+});
+
+/* =========================================================================
+   4) COMUNICACIÓN CON LA IA (Claude) — única función que la llama
+   ========================================================================= */
+async function callClaude(systemPrompt, userText){
+  // Llamamos a NUESTRO proxy en Netlify. El proxy le agrega la llave secreta
+  // del lado del servidor y reenvía a la API de Claude. La llave NUNCA viaja
+  // en esta página.
+  const response = await fetch("/.netlify/functions/claude", {
+    method:"POST", headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({
+      max_tokens:1000,
+      system:systemPrompt, messages:[{ role:"user", content:userText }]
+    })
+  });
+  if(!response.ok) throw new Error("HTTP "+response.status);
+  const data = await response.json();
+  return data.content.filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+}
+const SYS_TUTOR =
+"Eres un tutor de Cálculo Diferencial e Integral del Tecnológico de Costa Rica (curso MA1102) que ayuda con PROBLEMAS DE OPTIMIZACIÓN. " +
+"Usa la notación y los términos del curso: di 'ecuación objetivo' y 'ecuación secundaria', usa 'sen' para el seno, y el método de 6 pasos. " +
+"REGLA ABSOLUTA E INVIOLABLE: NUNCA escribas la respuesta final ni la expresión completa que el estudiante debe encontrar en ese paso. " +
+"Tu trabajo es que el estudiante PIENSE, no resolverle. Responde siempre en español, breve (2 a 4 oraciones), cálido y claro.";
+
+/* =========================================================================
+   5) CONSTRUIR LA SECCIÓN DE PRÁCTICA
+   ========================================================================= */
+function construirSelector(){
+  const cont = document.getElementById('selector'); cont.innerHTML="";
+  Object.keys(PROBLEMS).forEach(id=>{
+    const p = PROBLEMS[id];
+    const b = document.createElement('button');
+    b.className = 'prob-btn' + (id===estado.problema?' active':'');
+    b.innerHTML = `<span class="pill ${p.nivelClass}">${p.nivel}</span><span class="pt">${p.titulo}</span>`;
+    b.onclick = ()=>{ estado.problema=id; cargarProblema(); };
+    cont.appendChild(b);
+  });
+}
+
+function cargarProblema(){
+  estado.pasoVisible=0; estado.pistas={}; estado.markerX=null; estado.showCrit=false;
+  construirSelector();
+  const p = PROBLEMS[estado.problema];
+  document.getElementById('diagram-box').innerHTML = p.diagrama;
+
+  // reset paneles
+  document.getElementById('graph').classList.add('hidden');
+  document.getElementById('gslider').classList.add('hidden');
+  document.getElementById('greadout').classList.add('hidden');
+  document.getElementById('graph-lock').classList.remove('hidden');
+  document.getElementById('graph-cap').classList.add('hidden');
+  document.getElementById('num-content').classList.add('hidden');
+  document.getElementById('num-lock').classList.remove('hidden');
+
+  // columna de pasos
+  const col = document.getElementById('pasos-col'); col.innerHTML="";
+  const enun = document.createElement('div'); enun.className='enunciado';
+  enun.innerHTML = `<span class="lbl">Problema · ${p.nivel}</span>${p.enunciado}`;
+  col.appendChild(enun);
+
+  p.pasos.forEach((paso,i)=>{
+    const comparar = paso.clave==='clas' ? `<button class="act alt" data-act="comparar" data-i="${i}">⇄ Comparar métodos</button>` : '';
+    const div = document.createElement('div');
+    div.className='step'+(i===0?'':' hidden'); div.id='step-'+i;
+    div.innerHTML = `
+      <p class="sh"><span style="color:var(--primary);font-weight:700;">${i+1}.</span> ${paso.titulo}</p>
+      <p class="sp">${paso.prompt}</p>
+      <textarea class="resp" id="resp-${i}" placeholder="Escribí tu respuesta o tu planteamiento…"></textarea>
+      <div class="btnrow">
+        <button class="act" data-act="pista" data-i="${i}">💡 Pedir pista</button>
+        <button class="act primary" data-act="revisar" data-i="${i}">✓ Revisar mi respuesta</button>
+        ${comparar}
+        <button class="act ghost" data-act="mostrar" data-i="${i}">Mostrar este paso</button>
+      </div>
+      <div class="fb" id="fb-${i}"></div>`;
+    col.appendChild(div);
+  });
+  const nw = document.createElement('div'); nw.className='next-wrap';
+  nw.innerHTML = `<button class="next" id="btn-next">Continuar al paso 2 →</button>`;
+  col.appendChild(nw);
+  col.onclick = manejarClicPasos;
+
+  dibujarGrafica(p); // queda oculta hasta el paso 3
+}
+
+function manejarClicPasos(e){
+  const btn = e.target.closest('button'); if(!btn) return;
+  if(btn.id==='btn-next'){ siguientePaso(); return; }
+  const act = btn.dataset.act, i = +btn.dataset.i;
+  if(act==='pista')    pedirPista(i,btn);
+  if(act==='revisar')  revisarPaso(i,btn);
+  if(act==='comparar') compararMetodos(i,btn);
+  if(act==='mostrar')  mostrarPaso(i);
+}
+
+function siguientePaso(){
+  const p = PROBLEMS[estado.problema];
+  if(estado.pasoVisible < p.pasos.length-1){
+    estado.pasoVisible++;
+    const card = document.getElementById('step-'+estado.pasoVisible);
+    card.classList.remove('hidden');
+    card.scrollIntoView({behavior:'smooth', block:'center'});
+    const paso = p.pasos[estado.pasoVisible];
+    if(paso.unlockGraf) desbloquearGrafica(p);
+    if(paso.unlockNum)  desbloquearNumerica(p);
+    const next = document.getElementById('btn-next');
+    if(estado.pasoVisible === p.pasos.length-1){
+      next.textContent='✓ ¡Completaste el problema!  ·  Generá uno parecido';
+      next.classList.add('done'); next.id='btn-generar';
+      next.addEventListener('click', ()=>generarSimilar(next));
+    } else {
+      next.textContent='Continuar al paso '+(estado.pasoVisible+2)+' →';
+    }
+  }
+}
+
+/* ---- Pista escalonada ---- */
+async function pedirPista(i, btn){
+  const p=PROBLEMS[estado.problema], paso=p.pasos[i];
+  const key=estado.problema+'-'+i; estado.pistas[key]=(estado.pistas[key]||0)+1;
+  const n=Math.min(estado.pistas[key],4);
+  const intento=document.getElementById('resp-'+i).value.trim();
+  const fb=document.getElementById('fb-'+i);
+  setFB(fb,'pista','Tutor IA','Pensando una pista…'); btn.disabled=true;
+  try{
+    const user=`Problema: ${p.enunciado}\nPaso actual: ${paso.titulo} — ${paso.prompt}\n`+
+      `Lo que el estudiante escribió hasta ahora: "${intento||'(aún nada)'}"\n`+
+      `Es la pista número ${n} (1 = la más sutil; a mayor número, un poco más concreta, pero JAMÁS la respuesta). Dame solo esa pista.`;
+    const r=await callClaude(SYS_TUTOR,user);
+    setFB(fb,'pista',`Tutor IA · pista ${n}`,escapeHtml(r));
+  }catch(err){ setFB(fb,'err','Sin conexión con la IA','No se pudo obtener la pista. Podés usar “Mostrar este paso” o reintentar.'); }
+  finally{ btn.disabled=false; }
+}
+
+/* ---- Revisión del razonamiento ---- */
+async function revisarPaso(i, btn){
+  const p=PROBLEMS[estado.problema], paso=p.pasos[i];
+  const intento=document.getElementById('resp-'+i).value.trim();
+  const fb=document.getElementById('fb-'+i);
+  if(!intento){ setFB(fb,'info','Tutor IA','Escribí primero tu respuesta y luego la reviso 🙂'); return; }
+  setFB(fb,'info','Tutor IA','Revisando tu respuesta…'); btn.disabled=true;
+  try{
+    const user=`Problema: ${p.enunciado}\nPaso: ${paso.titulo} — ${paso.prompt}\n`+
+      `Respuesta correcta de referencia (NO la copies literal, úsala solo para evaluar): ${paso.correcta}\n`+
+      `Respuesta del estudiante: "${intento}"\n`+
+      `Evalúa: si es correcta o equivalente, confírmalo brevemente y felicítalo. Si tiene un error, NO le des la respuesta correcta: explícale qué tipo de error cometió y hacele una pregunta para que lo corrija.`;
+    const r=await callClaude(SYS_TUTOR,user);
+    const positivo=/correct|muy bien|excelente|así es|bien hecho|perfecto|vas bien/i.test(r);
+    setFB(fb,positivo?'ok':'pista','Tutor IA · revisión',escapeHtml(r));
+  }catch(err){ setFB(fb,'err','Sin conexión con la IA','No se pudo revisar. Podés comparar con “Mostrar este paso”.'); }
+  finally{ btn.disabled=false; }
+}
+
+/* ---- Comparar métodos de clasificación (IA) ---- */
+async function compararMetodos(i, btn){
+  const p=PROBLEMS[estado.problema], paso=p.pasos[i];
+  const fb=document.getElementById('fb-'+i);
+  setFB(fb,'info','Tutor IA','Comparando los criterios…'); btn.disabled=true;
+  try{
+    const user=`Problema: ${p.enunciado}\nEn este paso hay que clasificar el punto crítico. Dato de referencia: ${paso.correcta}\n`+
+      `Explicá y COMPARÁ el criterio de la primera derivada y el criterio de la segunda derivada aplicados a este caso: cómo se usa cada uno y qué ventaja tiene cada uno aquí. Podés mencionar el resultado de la clasificación. Breve y claro.`;
+    const r=await callClaude(SYS_TUTOR,user);
+    setFB(fb,'info','Tutor IA · comparar métodos',escapeHtml(r));
+  }catch(err){ setFB(fb,'err','Sin conexión con la IA','No se pudo generar la comparación. Reintentá.'); }
+  finally{ btn.disabled=false; }
+}
+
+/* ---- Mostrar el paso (respuesta verificada por el grupo, no de la IA) ---- */
+function mostrarPaso(i){
+  const paso=PROBLEMS[estado.problema].pasos[i];
+  setFB(document.getElementById('fb-'+i),'info','Solución de este paso',escapeHtml(paso.correcta));
+}
+
+/* ---- Generar un problema similar (IA) ---- */
+async function generarSimilar(btn){
+  const p=PROBLEMS[estado.problema];
+  let box=document.getElementById('similar-box');
+  if(!box){ box=document.createElement('div'); box.id='similar-box'; box.className='fb info show'; btn.parentNode.appendChild(box); }
+  box.innerHTML='<span class="who">Tutor IA</span>Generando un problema parecido…'; btn.disabled=true;
+  try{
+    const user=`Genera UN problema NUEVO de optimización del mismo tipo y nivel que este: "${p.enunciado}". `+
+      `Cambia los números y/o el contexto, pero que se resuelva con el mismo método. `+
+      `Devuelve SOLO el enunciado (sin la solución), en español, y al final agrega: "Resolvelo en papel."`;
+    const r=await callClaude(SYS_TUTOR,user);
+    box.innerHTML='<span class="who">Problema nuevo para practicar</span>'+escapeHtml(r);
+  }catch(err){ box.innerHTML='<span class="who">Sin conexión con la IA</span>No se pudo generar el problema. Reintentá.'; }
+  finally{ btn.disabled=false; }
+}
+
+/* =========================================================================
+   6) GRÁFICA INTERACTIVA (canvas) — explorar con deslizador + confirmar
+   ========================================================================= */
+function dibujarGrafica(p){
+  const cv=document.getElementById('graph'), ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height, padL=48,padR=18,padT=18,padB=34;
+  ctx.clearRect(0,0,W,H);
+  const N=240; let ys=[];
+  for(let k=0;k<=N;k++){ const x=p.xMin+(p.xMax-p.xMin)*k/N; ys.push(p.f(x)); }
+  let yMin=Math.min(...ys,p.f(p.critX)), yMax=Math.max(...ys,p.f(p.critX));
+  const m=(yMax-yMin)*0.12||1; yMin-=m; yMax+=m;
+  const X=x=>padL+(x-p.xMin)/(p.xMax-p.xMin)*(W-padL-padR);
+  const Y=y=>H-padB-(y-yMin)/(yMax-yMin)*(H-padT-padB);
+
+  ctx.strokeStyle="rgba(30,42,36,.10)"; ctx.lineWidth=1;
+  for(let g=0;g<=5;g++){ const gy=padT+(H-padT-padB)*g/5; ctx.beginPath(); ctx.moveTo(padL,gy); ctx.lineTo(W-padR,gy); ctx.stroke(); }
+  for(let g=0;g<=5;g++){ const gx=padL+(W-padL-padR)*g/5; ctx.beginPath(); ctx.moveTo(gx,padT); ctx.lineTo(gx,H-padB); ctx.stroke(); }
+  ctx.strokeStyle="#1E2A24"; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(padL,padT); ctx.lineTo(padL,H-padB); ctx.lineTo(W-padR,H-padB); ctx.stroke();
+
+  ctx.strokeStyle="#0F766E"; ctx.lineWidth=3; ctx.beginPath();
+  for(let k=0;k<=N;k++){ const x=p.xMin+(p.xMax-p.xMin)*k/N,y=p.f(x),px=X(x),py=Y(y); if(k===0)ctx.moveTo(px,py); else ctx.lineTo(px,py); }
+  ctx.stroke();
+
+  // punto que se mueve con el deslizador (exploración)
+  if(estado.markerX!=null){
+    const mx=X(estado.markerX), my=Y(p.f(estado.markerX));
+    ctx.setLineDash([3,4]); ctx.strokeStyle="rgba(15,118,110,.5)"; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(mx,my); ctx.lineTo(mx,H-padB); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle="#0F766E"; ctx.beginPath(); ctx.arc(mx,my,6,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#fff"; ctx.lineWidth=2; ctx.stroke();
+  }
+  // punto crítico (se revela al validar al final)
+  if(estado.showCrit){
+    const cx=X(p.critX), cy=Y(p.f(p.critX));
+    ctx.setLineDash([5,4]); ctx.strokeStyle="#CC7A22"; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx,H-padB); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle="#CC7A22"; ctx.beginPath(); ctx.arc(cx,cy,6,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#fff"; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle="#CC7A22"; ctx.font="600 13px Fraunces, serif"; ctx.textAlign="center";
+    ctx.fillText(`${p.tipo} en x = ${round(p.critX)}`, cx, cy-12);
+  }
+  ctx.fillStyle="#1E2A24"; ctx.font="13px Spectral, serif"; ctx.textAlign="center";
+  ctx.fillText("x", W-padR-6, H-padB+24);
+  ctx.save(); ctx.translate(16,(padT+H-padB)/2); ctx.rotate(-Math.PI/2); ctx.fillText(p.yLabel,0,0); ctx.restore();
+}
+
+function desbloquearGrafica(p){
+  document.getElementById('graph-lock').classList.add('hidden');
+  document.getElementById('graph').classList.remove('hidden');
+  const sl=document.getElementById('gslider');
+  sl.classList.remove('hidden');
+  sl.min=p.xMin; sl.max=p.xMax; sl.step=(p.xMax-p.xMin)/200;
+  estado.markerX = p.xMin + (p.xMax-p.xMin)*0.15;   // arranca lejos del extremo, para explorar
+  sl.value = estado.markerX;
+  document.getElementById('greadout').classList.remove('hidden');
+  const cap=document.getElementById('graph-cap'); cap.classList.remove('hidden');
+  cap.innerHTML=`Curva de <b>${escapeHtml(p.fStr)}</b>. Mové el deslizador y buscá el punto más ${p.tipo==='máximo'?'alto':'bajo'}.`;
+  dibujarGrafica(p); actualizarReadout(p);
+}
+
+function actualizarReadout(p){
+  const x=estado.markerX, y=p.f(x);
+  const near=Math.abs(x-p.critX)<=(p.xMax-p.xMin)*0.015;
+  const palabra=p.tipo==='máximo'?'alto':'bajo';
+  const msg = near
+    ? `¡Estás en el punto más ${palabra}! Este es el ${p.tipo}. Ahora confirmalo derivando.`
+    : `Seguí moviendo el deslizador para encontrar el valor más ${palabra}.`;
+  document.getElementById('greadout').innerHTML =
+    `<b>${p.yLabel} = ${round(y)}</b> ${p.unidad} &nbsp;·&nbsp; <span class="mq">x</span> = ${round(x)}<br><span style="color:var(--ink-soft);">${msg}</span>`;
+}
+
+document.getElementById('gslider').addEventListener('input', e=>{
+  const p=PROBLEMS[estado.problema];
+  estado.markerX=parseFloat(e.target.value);
+  dibujarGrafica(p); actualizarReadout(p);
+});
+
+/* =========================================================================
+   7) VALIDACIÓN NUMÉRICA — evaluar cerca del punto crítico
+   ========================================================================= */
+function desbloquearNumerica(p){
+  estado.showCrit=true; dibujarGrafica(p);   // revela el extremo en la gráfica
+  document.getElementById('num-lock').classList.add('hidden');
+  const cont=document.getElementById('num-content'); cont.classList.remove('hidden');
+  const d=(p.xMax-p.xMin)*0.05;
+  const pts=[p.critX-d,p.critX,p.critX+d].filter(x=>x>p.xMin&&x<p.xMax);
+  const rows=pts.map(x=>{ const peak=Math.abs(x-p.critX)<1e-9; return `<tr><td${peak?' class="peak"':''}>${round(x)}</td><td${peak?' class="peak"':''}>${round(p.f(x))}</td></tr>`; }).join("");
+  const dir=p.tipo==='máximo'?'mayor':'menor';
+  cont.innerHTML=`<p style="margin:2px 0 8px;font-size:14px;">Evaluamos ${escapeHtml(p.fStr)} en el punto crítico y a sus lados. El valor en <span class="mq">x</span>=${round(p.critX)} debe ser el ${dir}:</p>
+    <table class="numtable"><tr><th><span class="mq">x</span></th><th>${p.yLabel}(x)</th></tr>${rows}</table>
+    <p style="margin:8px 0 0;font-size:13px;color:var(--ink-soft);">Confirma el ${p.tipo}: el valor central es el ${dir} de los tres. ✔</p>`;
+}
+
+/* =========================================================================
+   8) MODO RETO
+   ========================================================================= */
+document.getElementById('reto-enunciado').textContent = RETO.enunciado;
+document.getElementById('reto-check').addEventListener('click', ()=>{
+  const val=parseFloat(document.getElementById('reto-input').value);
+  const fb=document.getElementById('reto-fb');
+  if(isNaN(val)){ setFB(fb,'info','','Ingresá un número para x.'); return; }
+  if(Math.abs(val-RETO.correctaX)<=RETO.tol) setFB(fb,'ok','','¡Correcto! x = 4 dm minimiza el material. Lo resolviste sin ayuda. ✔');
+  else setFB(fb,'err','','Todavía no. Revisá tu planteamiento: ¿usaste A = x² + 4xh y la condición 32 = x²h? Volvé a intentarlo.');
+  document.getElementById('reto-sol').style.display='inline-block';
+});
+document.getElementById('reto-sol').addEventListener('click', ()=>{
+  const box=document.getElementById('reto-solbox'); box.style.display='block';
+  box.innerHTML='<span class="who">Solución completa</span>'+RETO.solucion;
+});
+
+/* =========================================================================
+   9) UTILIDADES
+   ========================================================================= */
+function setFB(el,tipo,who,html){ el.className='fb '+tipo+' show'; el.innerHTML=(who?`<span class="who">${who}</span>`:'')+html; }
+function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+function round(x){ const r=Math.round(x*1000)/1000; return Number.isInteger(r)?r:r.toFixed(3).replace(/\.?0+$/,''); }
+
+/* arranque */
+cargarProblema();
+</script>

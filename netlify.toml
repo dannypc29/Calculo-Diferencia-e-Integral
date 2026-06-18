@@ -1,0 +1,7 @@
+# Configuración de Netlify para OptimizAÍda
+# Publica la carpeta raíz (donde está index.html) y le dice a Netlify
+# dónde están las funciones serverless.
+
+[build]
+  publish = "."
+  functions = "netlify/functions"
